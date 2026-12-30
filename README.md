@@ -5,7 +5,7 @@ A tiny local web app to delete Factory Desktop and Droid CLI sessions, which Fac
 Run:
 
 ```
-ilfs@ilfs:~/Public/factory-session-manager$ node factory-proxy.mjs
+node factory-proxy.mjs
 ```
 
 Open http://localhost:8787 in your browser.
