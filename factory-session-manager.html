@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Factory Session Manager</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --panel: #ffffff;
+    --panel-2: #f3f5f8;
+    --border: #d5dae1;
+    --text: #1f2328;
+    --muted: #57606a;
+    --accent: #1f6feb;
+    --accent-hover: #1a5fd0;
+    --danger: #d1242f;
+    --danger-hover: #b31d27;
+    --green: #1a7f37;
+    --amber: #9a6700;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 24px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+  input[type="password"], input[type="text"] {
+    width: 100%;
+    padding: 9px 12px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  .pwd-row { position: relative; }
+  .pwd-row .toggle {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.85rem;
+  }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--accent); color: #fff; border: none; border-radius: 6px;
+    padding: 9px 16px; font-size: 0.9rem; cursor: pointer; font-weight: 600;
+  }
+  .btn:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn.ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  .btn.ghost:hover:not(:disabled) { border-color: var(--muted); }
+  .btn.danger { background: var(--danger); }
+  .btn.danger:hover:not(:disabled) { background: var(--danger-hover); }
+  .btn.sm { padding: 5px 10px; font-size: 0.8rem; }
+  .check { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.85rem; }
+  .check input { accent-color: var(--accent); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+  .status-line { min-height: 1.2em; font-size: 0.9rem; margin-top: 12px; color: var(--muted); }
+  .status-line.error { color: var(--danger); }
+  .status-line.ok { color: var(--green); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .toolbar .spacer { flex: 1; }
+  .summary { color: var(--muted); font-size: 0.85rem; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  td { font-size: 0.9rem; color: var(--text); }
+  tbody tr:hover { background: var(--panel-2); }
+  .title-cell { font-weight: 600; word-break: break-word; }
+  .id-cell { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; word-break: break-all; cursor: pointer; }
+  .id-cell:hover { color: var(--text); }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
+  .badge.running { background: rgba(63,185,80,0.15); color: var(--green); }
+  .badge.pending { background: rgba(210,153,34,0.15); color: var(--amber); }
+  .badge.idle { background: rgba(139,148,158,0.15); color: var(--muted); }
+  .muted { color: var(--muted); }
+  .hidden { display: none !important; }
+  .progress { font-size: 0.9rem; color: var(--muted); margin-top: 12px; }
+  .empty { color: var(--muted); text-align: center; padding: 32px 0; }
+  .note { font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Factory Session Manager</h1>
+  <p class="sub">List and delete Droid sessions via the Factory API.</p>
+
+  <div class="card">
+    <div class="grid">
+      <div>
+        <label for="token">API token (Bearer)</label>
+        <div class="pwd-row">
+          <input type="password" id="token" placeholder="Paste your Factory API token" autocomplete="off" />
+          <button type="button" class="toggle" id="toggleToken">show</button>
+        </div>
+      </div>
+      <div>
+        <label for="orgId">X-Factory-Org-Id (optional)</label>
+        <input type="text" id="orgId" placeholder="Leave blank for root org" autocomplete="off" />
+      </div>
+      <div>
+        <label for="proxy">Proxy URL (optional — use to bypass CORS)</label>
+        <input type="text" id="proxy" placeholder="http://localhost:8787" autocomplete="off" />
+      </div>
+    </div>
+    <div class="note" id="proxyNote"></div>
+    <div class="row" style="margin-top:12px;">
+      <label class="check"><input type="checkbox" id="remember" /> Remember token in this browser</label>
+    </div>
+    <div class="row">
+      <button class="btn" id="fetchBtn">Fetch sessions</button>
+      <button class="btn ghost hidden" id="refreshBtn">Refresh</button>
+      <span class="note" id="tokenNote"></span>
+    </div>
+    <div class="status-line" id="status"></div>
+  </div>
+
+  <div class="card hidden" id="listCard">
+    <div class="toolbar">
+      <label class="check"><input type="checkbox" id="selectAll" /> Select all</label>
+      <button class="btn danger sm" id="deleteSelectedBtn" disabled>Delete selected</button>
+      <span class="spacer"></span>
+      <input type="text" id="filter" placeholder="Filter by title or session ID" style="max-width:260px; padding:6px 10px;" />
+      <span class="summary" id="summary"></span>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:30px;"></th>
+            <th>Title</th>
+            <th>Session ID</th>
+            <th>Status</th>
+            <th>Messages</th>
+            <th>Updated</th>
+            <th style="width:90px;"></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="empty hidden" id="empty">No sessions match.</div>
+    <div class="progress hidden" id="progress"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const API_BASE = "https://api.factory.ai/api/v0/sessions";
+
+  const $ = (id) => document.getElementById(id);
+  const tokenEl = $("token"), orgEl = $("orgId"), rememberEl = $("remember"), proxyEl = $("proxy");
+  const fetchBtn = $("fetchBtn"), refreshBtn = $("refreshBtn");
+  const statusEl = $("status"), listCard = $("listCard");
+  const tbody = $("tbody"), selectAllEl = $("selectAll"), deleteBtn = $("deleteSelectedBtn");
+  const filterEl = $("filter"), summaryEl = $("summary"), emptyEl = $("empty"), progressEl = $("progress");
+
+  let sessions = [];   // all loaded sessions
+  let shown = [];      // sessions currently filtered for display
+  let selected = new Set();
+
+  // ---------- token persistence ----------
+  function loadStored() {
+    try {
+      const t = localStorage.getItem("factory_token");
+      const o = localStorage.getItem("factory_org");
+      const p = localStorage.getItem("factory_proxy");
+      if (t) { tokenEl.value = t; rememberEl.checked = true; }
+      if (o) orgEl.value = o;
+      if (p) proxyEl.value = p;
+    } catch (e) {}
+  }
+  function persist() {
+    try {
+      if (rememberEl.checked && tokenEl.value) {
+        localStorage.setItem("factory_token", tokenEl.value);
+        localStorage.setItem("factory_org", orgEl.value);
+        localStorage.setItem("factory_proxy", proxyEl.value);
+      } else {
+        localStorage.removeItem("factory_token");
+        localStorage.removeItem("factory_org");
+        localStorage.removeItem("factory_proxy");
+      }
+    } catch (e) {}
+  }
+  rememberEl.addEventListener("change", persist);
+
+  $("toggleToken").addEventListener("click", () => {
+    const isPwd = tokenEl.type === "password";
+    tokenEl.type = isPwd ? "text" : "password";
+    $("toggleToken").textContent = isPwd ? "hide" : "show";
+  });
+
+  // ---------- helpers ----------
+  function setStatus(msg, cls) {
+    statusEl.textContent = msg || "";
+    statusEl.className = "status-line" + (cls ? " " + cls : "");
+  }
+
+  async function apiError(res) {
+    let detail = "HTTP " + res.status;
+    try {
+      const body = await res.json();
+      if (body && body.detail) detail = String(body.detail);
+    } catch (e) {}
+    return new Error(detail);
+  }
+
+  function headers() {
+    const h = { "Authorization": "Bearer " + tokenEl.value.trim() };
+    const org = orgEl.value.trim();
+    if (org) h["X-Factory-Org-Id"] = org;
+    return h;
+  }
+
+  function apiUrl(path) {
+    const proxy = proxyEl.value.trim().replace(/\/+$/, "");
+    let base = proxy;
+    if (!base) {
+      // When served from the local proxy (http://localhost:8787), use same origin.
+      if (location.protocol === "http:" || location.protocol === "https:") base = location.origin;
+      else base = "https://api.factory.ai";
+    }
+    return base + "/api/v0/sessions" + (path || "");
+  }
+
+  function fmtDate(ms) {
+    if (!ms) return "—";
+    const d = new Date(Number(ms));
+    return d.toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function statusBadge(status) {
+    const s = (status || "idle").toLowerCase();
+    const cls = (s === "running") ? "running" : (s === "pending") ? "pending" : "idle";
+    return '<span class="badge ' + cls + '">' + escapeHtml(s) + "</span>";
+  }
+
+  // ---------- fetch ----------
+  async function fetchAllSessions() {
+    const all = [];
+    const seen = new Set();
+    let cursor = null;
+    let page = 0;
+    while (true) {
+      const url = new URL(apiUrl(""));
+      url.searchParams.set("limit", "100");
+      if (cursor) url.searchParams.set("cursor", cursor);
+      const res = await fetch(url, { headers: headers() });
+      if (!res.ok) throw await apiError(res);
+      const data = await res.json();
+      const rows = Array.isArray(data.sessions) ? data.sessions : [];
+      for (const s of rows) {
+        if (s && s.sessionId && !seen.has(s.sessionId)) {
+          seen.add(s.sessionId);
+          all.push(s);
+        }
+      }
+      page++;
+      setStatus("Loading page " + page + "… " + all.length + " sessions found");
+      const p = data.pagination || {};
+      if (!p.hasMore || !p.nextCursor) break;
+      cursor = p.nextCursor;
+    }
+    return all;
+  }
+
+  async function onFetch() {
+    if (!tokenEl.value.trim()) {
+      setStatus("Please enter your API token.", "error");
+      tokenEl.focus();
+      return;
+    }
+    persist();
+    fetchBtn.disabled = true;
+    setStatus("Fetching sessions…");
+    try {
+      sessions = await fetchAllSessions();
+      sessions.sort((a, b) => (Number(b.updatedAt || 0) - Number(a.updatedAt || 0)));
+      selected.clear();
+      selectAllEl.checked = false;
+      render();
+      listCard.classList.remove("hidden");
+      refreshBtn.classList.remove("hidden");
+      setStatus("Loaded " + sessions.length + " session" + (sessions.length === 1 ? "" : "s") + ".", "ok");
+    } catch (err) {
+      setStatus("Error: " + err.message, "error");
+    } finally {
+      fetchBtn.disabled = false;
+    }
+  }
+  fetchBtn.addEventListener("click", onFetch);
+  refreshBtn.addEventListener("click", onFetch);
+
+  // ---------- rendering ----------
+  function applyFilter() {
+    const q = filterEl.value.trim().toLowerCase();
+    if (!q) { shown = sessions.slice(); return; }
+    shown = sessions.filter((s) =>
+      (s.title && s.title.toLowerCase().includes(q)) ||
+      (s.sessionId && s.sessionId.toLowerCase().includes(q))
+    );
+  }
+
+  function render() {
+    applyFilter();
+    tbody.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    for (const s of shown) {
+      const tr = document.createElement("tr");
+      const checked = selected.has(s.sessionId) ? "checked" : "";
+      tr.innerHTML =
+        '<td><input type="checkbox" class="row-check" data-id="' + escapeHtml(s.sessionId) + '" ' + checked + '></td>' +
+        '<td class="title-cell">' + escapeHtml(s.title || "(untitled)") + "</td>" +
+        '<td class="id-cell" data-id="' + escapeHtml(s.sessionId) + '" title="Click to copy">' + escapeHtml(s.sessionId) + "</td>" +
+        "<td>" + statusBadge(s.status) + "</td>" +
+        '<td class="muted">' + (s.messageCount ?? "—") + "</td>" +
+        '<td class="muted">' + fmtDate(s.updatedAt) + "</td>" +
+        '<td><button class="btn danger sm del-one" data-id="' + escapeHtml(s.sessionId) + '">Delete</button></td>';
+      frag.appendChild(tr);
+    }
+    tbody.appendChild(frag);
+    emptyEl.classList.toggle("hidden", shown.length > 0);
+    const total = sessions.length;
+    summaryEl.textContent = total + " session" + (total === 1 ? "" : "s") +
+      (shown.length !== total ? " · " + shown.length + " shown" : "");
+    updateDeleteButton();
+  }
+
+  function updateDeleteButton() {
+    deleteBtn.disabled = selected.size === 0;
+    deleteBtn.textContent = selected.size ? "Delete selected (" + selected.size + ")" : "Delete selected";
+  }
+
+  tbody.addEventListener("change", (e) => {
+    if (e.target.classList.contains("row-check")) {
+      const id = e.target.getAttribute("data-id");
+      if (e.target.checked) selected.add(id); else selected.delete(id);
+      updateDeleteButton();
+    }
+  });
+
+  tbody.addEventListener("click", (e) => {
+    if (e.target.classList.contains("del-one")) {
+      deleteOne(e.target.getAttribute("data-id"));
+    } else if (e.target.classList.contains("id-cell")) {
+      const id = e.target.getAttribute("data-id");
+      navigator.clipboard && navigator.clipboard.writeText(id);
+      const old = e.target.textContent;
+      e.target.textContent = "copied!";
+      setTimeout(() => { e.target.textContent = old; }, 900);
+    }
+  });
+
+  selectAllEl.addEventListener("change", () => {
+    for (const s of shown) {
+      if (selectAllEl.checked) selected.add(s.sessionId); else selected.delete(s.sessionId);
+    }
+    render();
+  });
+
+  filterEl.addEventListener("input", render);
+
+  // ---------- delete ----------
+  function ask(text) { return window.confirm(text); }
+
+  async function deleteOne(id) {
+    const s = sessions.find((x) => x.sessionId === id);
+    const label = s && s.title ? s.title : id;
+    if (!ask('Delete session "' + label + '"?\n\nThis cannot be undone.')) return;
+    progressEl.classList.remove("hidden");
+    progressEl.textContent = "Deleting 1 session…";
+    try {
+      const res = await fetch(apiUrl("/" + encodeURIComponent(id)), { method: "DELETE", headers: headers() });
+      if (res.status !== 204 && !res.ok) throw await apiError(res);
+      sessions = sessions.filter((x) => x.sessionId !== id);
+      selected.delete(id);
+      render();
+      setStatus("Deleted 1 session.", "ok");
+    } catch (err) {
+      setStatus("Error deleting: " + err.message, "error");
+    } finally {
+      progressEl.classList.add("hidden");
+    }
+  }
+
+  deleteBtn.addEventListener("click", async () => {
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    if (!ask("Delete " + ids.length + " selected session" + (ids.length === 1 ? "" : "s") + "?\n\nThis cannot be undone.")) return;
+
+    deleteBtn.disabled = true;
+    fetchBtn.disabled = true;
+    refreshBtn.disabled = true;
+    progressEl.classList.remove("hidden");
+    let done = 0, failed = 0;
+    for (const id of ids) {
+      progressEl.textContent = "Deleting " + (done + failed + 1) + " / " + ids.length + "…";
+      try {
+        const res = await fetch(apiUrl("/" + encodeURIComponent(id)), { method: "DELETE", headers: headers() });
+        if (res.status !== 204 && !res.ok) throw await apiError(res);
+        done++;
+      } catch (err) {
+        failed++;
+        console.error("Failed to delete", id, err);
+      }
+    }
+    progressEl.classList.add("hidden");
+    fetchBtn.disabled = false;
+    refreshBtn.disabled = false;
+
+    sessions = sessions.filter((s) => !selected.has(s.sessionId));
+    selected.clear();
+    selectAllEl.checked = false;
+    render();
+
+    if (failed) setStatus("Deleted " + done + ", failed " + failed + ". Click Refresh to reload.", "error");
+    else setStatus("Deleted " + done + " session" + (done === 1 ? "" : "s") + ".", "ok");
+  });
+
+  loadStored();
+  $("proxyNote").innerHTML = 'Run <code>node factory-proxy.mjs</code> then open <code>http://localhost:8787</code>. If you opened this page as a local file instead, enter the proxy URL above.';
+  if (tokenEl.value) setStatus("Token loaded from this browser. Click \"Fetch sessions\".");
+})();
+</script>
+</body>
+</html>
